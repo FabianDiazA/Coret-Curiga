@@ -108,7 +108,7 @@ body{padding-bottom:60px}
 .tile.off{background:#ffd60a}.tile.on{background:#8ecae6}
 .preview{background:radial-gradient(ellipse at 50% 100%,#ffd60a66 0 25%,#0000 60%),linear-gradient(#6b4bb0,#3d2470);border:3px solid #ffd60a;border-radius:22px;padding:10px 0}
 .preview .who{width:150px}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0}.tabs button{padding:6px 0;min-width:0}.tabs i{display:block;font-style:normal;font-size:22px}.tabs span{font-size:11px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:10px 0}.tabs button{padding:6px 0;min-width:0}.tabs i{display:block;font-style:normal;font-size:22px}.tabs span{font-size:11px}
 .opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#fff8e7;border-radius:18px;padding:8px}.opts.two{grid-template-columns:1fr 1fr}
 .opts button{padding:6px 4px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .opts .who{width:100%;height:76px}.opts .chibi{height:100%;overflow:hidden}.opts.two .who{height:120px}.opts span{font-size:11px}
@@ -123,3 +123,10 @@ body{padding-bottom:60px}
 .send{display:flex;gap:6px;margin-top:6px}.send input{margin:0}
 .voice{position:fixed;left:14px;bottom:14px;z-index:9;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 90px)}.voice[hidden]{display:none}.voice button{width:auto;margin:0;padding:10px 12px}.voice small{background:#fff8e7;color:#222;border-radius:10px;padding:3px 8px}
 body.hasvoice #app{padding-bottom:90px}
+.opts{max-height:300px;overflow-y:auto}.opts button:disabled{opacity:.4}
+.chibi .j.body{animation:squish 1.6s ease-in-out infinite}
+.chibi.wave .j.body{animation:hop 1.8s ease-in-out infinite}
+.chibi.dance .j.body{animation:jiggle .7s ease-in-out infinite alternate}
+@keyframes squish{50%{transform:scale(1.04,.95)}}
+@keyframes hop{0%,55%,100%{transform:none}10%{transform:scale(1.1,.88)}28%{transform:translateY(-18px) scale(.94,1.07)}45%{transform:scale(1.08,.91)}}
+@keyframes jiggle{from{transform:rotate(-7deg) scale(1.08,.9)}to{transform:translateY(-14px) rotate(7deg) scale(.93,1.08)}}

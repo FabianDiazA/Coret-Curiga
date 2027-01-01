@@ -45,11 +45,14 @@ async function onlineStart(){
   if(store.get()&&sock.connected)return resume();
   if(!store.get())entry();
 }
-function entry(){
+function entry(typed){
   const name=el('input');name.placeholder='Nama lo';name.maxLength=14;name.value=myName;
-  const code=el('input');code.placeholder='ID lobby';code.maxLength=5;code.value=new URLSearchParams(location.search).get('room')||'';code.style.textTransform='uppercase';
+  const code=el('input');code.placeholder='ID lobby';code.maxLength=5;code.value=typed??(new URLSearchParams(location.search).get('room')||'');code.style.textTransform='uppercase';
+  // ketuk karakter buat custom, nama dan ID yang udah diketik gak hilang
+  const me=btn('',()=>{myName=name.value;const typed=code.value;dress(mine,()=>{try{localStorage.setItem('coretChar',JSON.stringify(mine))}catch(e){}entry(typed)})},'tile me');
+  me.setAttribute('aria-label','Ubah karakter');me.append(chibi(mine,'wave'),el('span','✏️ Ketuk buat ubah'));me.style.cssText='width:100%;height:230px;min-height:0';me.firstChild.style.cssText='width:130px;margin:0 auto';
   const go=(ev,data)=>{myName=name.value.trim();if(!myName){alert('Isi nama dulu.');return}send(ev,{...data,name:myName,char:mine},r=>store.set({code:r.code,token:r.token}))};
-  screen(box(chibi(mine,'wave'),el('h2','Nama lo?'),name),btn('➕ Buat lobby',()=>go('create')),box(el('p','Atau masuk pakai ID'),code,btn('🚪 Masuk lobby',()=>go('join',{code:code.value}))),btn('← Menu',()=>exitOnline(false)));
+  screen(box(me,el('h2','Nama lo?'),name),btn('➕ Buat lobby',()=>go('create')),box(el('p','Atau masuk pakai ID'),code,btn('🚪 Masuk lobby',()=>go('join',{code:code.value}))),btn('← Menu',()=>exitOnline(false)));
 }
 
 /* ---------- render berdasarkan kiriman server ---------- */

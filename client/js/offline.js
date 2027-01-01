@@ -1,8 +1,8 @@
 let chars=[];
 /* ---------- menu & setup ---------- */
 // karakter pemilik HP, disimpan kalau browser mengizinkan
-let mine={g:'m',hair:0,face:1,top:0,bot:0};
-try{const m=JSON.parse(localStorage.getItem('coretChar'));if(m&&HAIR[m.g]&&HAIR[m.g][m.hair]&&FACE[m.face]&&TOP[m.g][m.top]&&BOT[m.g][m.bot])mine=m}catch(e){}
+let mine={c:0,f:0,a:[]};
+try{const m=JSON.parse(localStorage.getItem('coretChar'));if(m&&'c' in m)mine=cleanLook(m)}catch(e){}
 function setup(){
   musicOn=true;
   const me=btn('',()=>dress(mine,()=>{try{localStorage.setItem('coretChar',JSON.stringify(mine))}catch(e){}setup()}),'tile me');
@@ -12,28 +12,33 @@ function setup(){
   const bento=el('div',null,'bento');bento.append(me,off,on);
   screen(el('h1','🎪 Coret Curiga'),bento,box(el('p','Gambar kalimat lo. Ada yang kalimatnya beda. Cari, terus tembak.')));
 }
-// layar custom ala The Sims: char di panggung, tab kategori, kotak pilihan bergambar
-const VIEW={hair:'-6 -8 212 220',face:'32 30 136 140',top:'40 140 120 100',bot:'42 196 116 96'};
+// layar custom: slime di panggung, tab kategori, kotak pilihan bergambar
 function dress(c,back){
   musicOn=true;
-  const view=el('div',null,'preview'),tabs=el('div',null,'tabs'),grid=el('div',null,'opts');
-  let tab='hair';
-  const thumb=(look,crop_)=>{const d=el('div');d.className='who';d.innerHTML=charSVG(look,'').replace(/viewBox="[^"]*"/,'viewBox="'+crop_+'"').replace('class="chibi "','class="chibi thumb"');return d};
-  const draw_=()=>{
+  const view=el('div',null,'preview'),tabs=el('div',null,'tabs'),grid=el('div',null,'opts'),note=el('p',null,'note');
+  let tab='c';
+  const thumb=look=>{const d=el('div');d.className='who';d.innerHTML=charSVG(look,'thumb');return d};
+  const draw_=(keep=true)=>{
+    const y=keep?grid.scrollTop:0;
     view.replaceChildren(chibi(c,'wave'));
-    tabs.replaceChildren(...[['g','🚻','Gender'],['hair','💇','Rambut'],['face','🙂','Wajah'],['top','👕','Baju'],['bot','👖','Celana']].map(([key,icon,label])=>{
-      const b=btn('',()=>{tab=key;draw_()},tab===key?'sel':'');b.append(el('i',icon),el('span',label));return b;
+    tabs.replaceChildren(...[['c','🎨','Warna'],['f','🙂','Muka'],['a','🎩','Aksesoris']].map(([key,icon,label])=>{
+      const b=btn('',()=>{tab=key;draw_(false)},tab===key?'sel':'');b.append(el('i',icon),el('span',label));return b;
     }));
-    const list=tab==='g'?[['Cowok'],['Cewek']]:{hair:HAIR[c.g],face:FACE,top:TOP[c.g],bot:BOT[c.g]}[tab];
-    grid.className='opts'+(tab==='g'?' two':'');
+    note.textContent=tab==='a'?'Kepasang '+c.a.length+'/'+MAXACC+'. Ketuk lagi buat lepas.':'';
+    const list={c:COLOR,f:FACE,a:ACC}[tab];
     grid.replaceChildren(...list.map(([name],k)=>{
-      const val=tab==='g'?'mf'[k]:k;
-      const b=btn('',()=>{c[tab]=val;draw_()},c[tab]===val?'sel':'');
-      b.setAttribute('aria-label',name);b.append(thumb({...c,[tab]:val},tab==='g'?VIEW.hair:VIEW[tab]),el('span',name));return b;
+      const on=tab==='a'?c.a.includes(k):c[tab]===k;
+      const b=btn('',()=>{
+        if(tab!=='a')c[tab]=k;else c.a=on?c.a.filter(x=>x!==k):[...c.a,k];
+        draw_();
+      },on?'sel':'');
+      b.disabled=tab==='a'&&!on&&c.a.length>=MAXACC;
+      b.setAttribute('aria-label',name);b.append(thumb(tab==='a'?{...c,a:[k]}:{...c,[tab]:k}),el('span',name));return b;
     }));
+    grid.scrollTop=y;
   };
   draw_();
-  screen(view,tabs,grid,btn('🎲 Acak',()=>{Object.assign(c,randomChar(c.g));draw_()}),btn('✅ Selesai',back));
+  screen(view,tabs,note,grid,btn('🎲 Acak',()=>{Object.assign(c,randomChar());draw_()}),btn('✅ Selesai',back));
 }
 function count(){
   musicOn=true;

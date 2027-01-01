@@ -11,7 +11,8 @@ const clean = (s, max) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, m
 const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const hint = s => s.split(' ').map(w => w[0] + '_'.repeat(w.length - 1)).join(' ');
 const int = (v, max) => (Number.isInteger(v) && v >= 0 && v < max ? v : 0);
-const cleanChar = c => ({ g: c && c.g === 'f' ? 'f' : 'm', hair: int(c?.hair, 10), face: int(c?.face, 10), top: int(c?.top, 10), bot: int(c?.bot, 10) });
+const accs = a => (Array.isArray(a) ? [...new Set(a)].filter(k => Number.isInteger(k) && k >= 0 && k < 30).slice(0, 3) : []);
+const cleanChar = c => ({ c: int(c?.c, 10), f: int(c?.f, 10), a: accs(c?.a) });
 const okImg = s => typeof s === 'string' && s.length < 400000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s);
 const BLANK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const maxImp = (n, mw) => Math.max(1, Math.floor((n - 1) / 2) - (mw ? 1 : 0));
