@@ -20,6 +20,7 @@ const sfx={
   heart:()=>[0,.17].forEach(at=>tone(90,.14,{type:'sine',vol:.6,at,to:42})),
   drum:(dur)=>{for(let t=0;t<dur;t+=.05)noise(.06,.1+.25*t/dur,t)},
   pluk:at=>tone(300,.12,{type:'sine',vol:.3,at,to:700}),
+  bzzt:()=>{tone(55,.35,{type:'sawtooth',vol:.4});noise(.3,.35)},
   jreng:at=>{[262,330,392,523].forEach(f=>tone(f,.7,{type:'sawtooth',vol:.08,at}));noise(.5,.3,at)},
   siren:dur=>{for(let t=0;t<dur-.01;t+=.6){tone(600,.3,{type:'sawtooth',vol:.05,at:t,to:1200});tone(1200,.3,{type:'sawtooth',vol:.05,at:t+.3,to:600})}},
   jeng:()=>[1.1,1.7,2.3,2.9].forEach((at,k)=>{const f=98*Math.pow(2,k/12);[f,f*1.5,f*2,f*3].forEach(x=>tone(x,.42,{type:'sawtooth',vol:.2+k*.04,at}));tone(f/2,.45,{type:'square',vol:.3,at});noise(.2,.5+k*.1,at)}),

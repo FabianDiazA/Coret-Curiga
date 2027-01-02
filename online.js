@@ -14,6 +14,7 @@ async function connect(){
   sock=SERVER_URL?io(SERVER_URL):io();
   sock.on('state',onState);
   sock.on('chat',m=>{if(S&&S.chat){S.chat.push(m);addMsg(m)}});
+  sock.on('cctv',m=>{if(S&&S.watch&&S.watch[m.id]){Object.assign(S.watch[m.id],{img:m.img,color:m.color});update()}});
   sock.on('kicked',()=>{exitOnline(false);alert('Akun ini dibuka di tab lain.')});
   sock.on('connect',resume);
   sock.on('disconnect',()=>banner('Koneksi putus. Nyambungin lagi...'));
@@ -97,7 +98,7 @@ function vLobby(){
 }
 
 function vDraw(){
-  if(!meP().alive){const cd=countdown('⏱');show(cd,box(el('h2','Lo udah ketembak 👻'),el('p','Nonton aja.')));update=()=>{};return}
+  if(!meP().alive)return vCctv();
   const cd=countdown('⏱'),sc=S.secret,pad=makePad();
   const head=sc.mw?box(el('h2','🎩 LO MR WHITE'),el('div',sc.text,'word'),el('p','Tebak, gambar, jangan ketahuan.')):box(el('h2','Kalimat lo'),el('div',sc.text,'word'),el('p','Gambar ini. Jangan tulis huruf.'));
   head.classList.add('role');
@@ -119,9 +120,73 @@ function vDraw(){
     if(!meP().done&&(dirty||(last&&!sent))){dirty=false;sent=last;sock.emit('draft',{img:pad.image()})}
     wait=setTimeout(tick,end_-Date.now()<4000?300:3000);
   },1500);
+  // selama ada yang nonton CCTV, kirim coretan tiap berubah
+  let seen=0;
+  loop=setInterval(()=>{
+    if(!S.watched){seen=0;return}
+    if(pad.ver!==seen){seen=pad.ver;sock.emit('live',{img:pad.snap(),color:pad.color()})}
+  },700);
   update=()=>{
     const d=meP().done;draw_.hidden=d;wait_.hidden=!d;
     who.replaceChildren(...S.players.filter(p=>p.alive).map(p=>{const c=el('div',null,p.connected?'':'off');c.append(chibi(p.char,'idle'),el('b',p.name),el('small',!p.connected?'putus':p.done?'✅ udah':'✏️ gambar'));return c}));
+  };
+}
+
+/* ---------- CCTV buat yang udah ketembak ---------- */
+const BLANK_CCTV='data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+// semut-semut garis di monitor rusak
+function noiseOn(c){
+  const g=c.getContext('2d'),w=c.width,h=c.height;g.fillStyle='#050505';g.fillRect(0,0,w,h);
+  for(let k=0;k<90;k++){const v=60+rnd(190);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(rnd(w),rnd(h),1+rnd(14),1)}
+  for(let k=0;k<2;k++){g.fillStyle='#ffffff99';g.fillRect(0,rnd(h),w,1)}
+}
+const CRACK='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M62 30L40 0M62 30L100 8M62 30L96 58L100 74M62 30L50 62L58 100M62 30L24 48L0 46M62 30L30 18L0 10M40 22L52 44L76 44L74 20L56 16Z" fill="none" stroke="#ffffffcc" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>';
+function vCctv(){
+  const cd=countdown('📹'),head=el('h2','📹 Ruang CCTV'),grid=el('div',null,'cctv'),pov=el('div');
+  pov.hidden=true;
+  let open=null;
+  const others=S.players.filter(p=>p.id!==S.you),screens=[];
+  const monitors=others.map(p=>{
+    const b=btn('',null,'monitor'),name=el('b',p.name);
+    if(p.alive){
+      const img=el('img');img.alt='Kanvas '+p.name;img.src=BLANK_CCTV;
+      b.append(img,el('span','● REC','rec'),name);
+      b.onclick=()=>{open=p.id;update()};
+    }else{
+      b.classList.add('dead');if(p.diedRound===S.round-1)b.classList.add('glitch');
+      const c=el('canvas');c.width=90;c.height=90;screens.push(c);noiseOn(c);
+      const crack=el('div',null,'crack');crack.innerHTML=CRACK;
+      b.append(c,crack,el('span','ERROR\nSINYAL HILANG','err'),name);
+      b.onclick=()=>sfx.bzzt();
+    }
+    grid.append(b);return b;
+  });
+  // layar POV: sama kayak layar si pemain, tapi semua tombol mati
+  const title=el('h2',null,'povtitle'),ptitle=el('h2'),word=el('div',null,'word'),note=el('p'),card=box(ptitle,word,note),view=el('img',null,'povimg'),colors=el('div',null,'tools'),tools=el('div',null,'tools'),sizes=el('div',null,'tools'),done=btn('Selesai',null);
+  card.classList.add('role');view.alt='Kanvas yang ditonton';view.src=BLANK_CCTV;
+  PALET.forEach(c=>{const b=btn('',null,'c');b.style.background=c;colors.append(b)});colors.append(btn('🧽',null,''));
+  ['Tipis','Sedang','Tebal'].forEach(t=>sizes.append(btn(t,null,'')));
+  tools.append(btn('↩ Undo',null,''),btn('🗑 Hapus semua',null,''));
+  [colors,sizes,tools].forEach(r=>[...r.children].forEach(b=>b.disabled=true));done.disabled=true;
+  pov.append(btn('← CCTV',()=>{open=null;update()}),title,card,view,colors,sizes,tools,done);
+  show(cd,head,grid,pov);
+  loop=setInterval(()=>screens.forEach(noiseOn),90);
+  update=()=>{
+    const w=S.watch||{};
+    others.forEach((p,k)=>{
+      if(!w[p.id])return;
+      const now=S.players.find(x=>x.id===p.id),m=monitors[k];
+      m.querySelector('img').src=w[p.id].img||BLANK_CCTV;
+      m.querySelector('b').textContent=p.name+(!now.connected?' (putus)':now.done?' ✅':' ✏️');
+    });
+    const t=open&&w[open];
+    head.hidden=grid.hidden=!!t;pov.hidden=!t;
+    if(!t)return;
+    title.textContent='👁 POV '+S.players.find(x=>x.id===open).name;
+    ptitle.textContent=t.mw?'🎩 MR WHITE':'Kalimat dia';word.textContent=t.text;
+    note.textContent=S.players.find(x=>x.id===open).done?'Udah selesai gambar.':'Lagi gambar...';
+    view.src=t.img||BLANK_CCTV;
+    [...colors.children].forEach((b,k)=>b.classList.toggle('sel',t.color===(PALET[k]||'hapus')));
   };
 }
 

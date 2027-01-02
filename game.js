@@ -30,20 +30,25 @@ module.exports = io => {
   const bad = p => p.role !== 'crew';
   const find = (r, id) => r.players.find(p => p.id === id);
 
+  // kalimat yang muncul di layar pemain ini
+  const sentence = (r, p) => (p.role === 'mw' ? hint(r.prompt) : p.role === 'imp' ? r.fake : r.prompt);
   function view(r, me) {
     const showImg = ['gallery', 'forum', 'vote'].includes(r.phase);
     return {
       code: r.code, you: me.id, hostId: r.hostId, phase: r.phase, round: r.round, settings: r.settings,
       left: r.deadline ? Math.max(0, r.deadline - Date.now()) : 0,
       players: r.players.map(p => ({
-        id: p.id, name: p.name, char: p.char, alive: p.alive, connected: p.connected, ready: p.ready,
+        id: p.id, name: p.name, char: p.char, alive: p.alive, diedRound: p.diedRound || 0, connected: p.connected, ready: p.ready,
         done: p.done, agree: r.agree.has(p.id), voted: p.id in r.ballots,
         role: r.phase === 'end' ? p.role : undefined,
       })),
       // crew dan impostor menerima bentuk data yang sama, jadi gak bisa dibedain
-      secret: r.phase === 'draw' && me.alive ? (me.role === 'mw' ? { mw: true, text: hint(r.prompt) } : { mw: false, text: me.role === 'imp' ? r.fake : r.prompt }) : null,
+      secret: r.phase === 'draw' && me.alive ? { mw: me.role === 'mw', text: sentence(r, me) } : null,
       images: showImg || r.phase === 'result' || r.phase === 'guess' || r.phase === 'end' ? Object.fromEntries(r.players.filter(p => p.img).map(p => [p.id, p.img])) : null,
       myImg: r.phase === 'draw' ? me.draft : null,
+      // CCTV: cuma yang udah mati yang dapet POV pemain hidup
+      watch: r.phase === 'draw' && !me.alive ? Object.fromEntries(alive(r).map(p => [p.id, { mw: p.role === 'mw', text: sentence(r, p), img: p.live || null, color: p.color || '#222222' }])) : null,
+      watched: r.phase === 'draw' && me.alive && r.players.some(p => !p.alive && p.connected),
       result: ['guess', 'result', 'end'].includes(r.phase) && r.result
         ? { ...r.result, prompt: r.phase === 'guess' ? null : r.prompt, hint: r.phase === 'guess' && me.id === r.result.out ? hint(r.prompt) : null }
         : null,
@@ -75,7 +80,7 @@ module.exports = io => {
     const n = r.players.length;
     const mw = r.settings.mw && n >= 5;
     const imps = Math.min(r.settings.imp, maxImp(n, mw));
-    r.players.forEach(p => Object.assign(p, { role: 'crew', alive: true, ready: false }));
+    r.players.forEach(p => Object.assign(p, { role: 'crew', alive: true, ready: false, diedRound: 0 }));
     const deck = shuffle(r.players.slice());
     for (let k = 0; k < imps; k++) deck[k].role = 'imp';
     if (mw) deck[imps].role = 'mw';
@@ -90,7 +95,7 @@ module.exports = io => {
     r.used.push(id);
     [r.prompt, r.fake] = PAIRS[id];
     r.result = null; r.ballots = {}; r.agree.clear(); r.chat = [];
-    r.players.forEach(p => Object.assign(p, { done: false, img: null, draft: null }));
+    r.players.forEach(p => Object.assign(p, { done: false, img: null, draft: null, live: null, color: null }));
     // +2 detik supaya kiriman terakhir dari HP sempat masuk
     phase(r, 'draw', DURATION + 2, () => toGallery(r));
   }
@@ -113,7 +118,7 @@ module.exports = io => {
     const top = alive(r).filter(p => (tally[p.id] || 0) === max);
     const skipped = (tally.skip || 0) >= max;
     const out = !skipped && top.length === 1 ? top[0] : null;
-    if (out) out.alive = false;
+    if (out) { out.alive = false; out.diedRound = r.round; }
     r.result = { tally, out: out && out.id, outRole: out && out.role, skipped, winner: null, guess: null };
     if (out && out.role === 'mw') return phase(r, 'guess', 30, () => guess(r, ''));
     finishRound(r);
@@ -156,7 +161,7 @@ module.exports = io => {
   }
 
   io.on('connection', socket => {
-    let room = null, me = null, lastChat = 0;
+    let room = null, me = null, lastChat = 0, lastLive = 0;
     const attach = (r, p, ack) => {
       room = r; me = p; p.socket = socket; p.connected = true; p.sentImg = null;
       clearTimeout(r.idle); passHost(r);
@@ -231,6 +236,13 @@ module.exports = io => {
       startGame(room);
     });
     on('draft', d => { if (inPhase('draw') && me.alive && okImg(d.img)) me.draft = d.img; });
+    on('live', d => {
+      if (!inPhase('draw') || !me.alive || !okImg(d.img) || Date.now() - lastLive < 300) return;
+      lastLive = Date.now();
+      me.live = d.img;
+      me.color = /^(#[0-9a-f]{6}|hapus)$/.test(d.color) ? d.color : '#222222';
+      for (const p of room.players) if (!p.alive && p.socket) p.socket.emit('cctv', { id: me.id, img: me.live, color: me.color });
+    });
     on('done', d => {
       if (!inPhase('draw') || !me.alive) return;
       if (okImg(d.img)) me.draft = d.img;
@@ -262,7 +274,7 @@ module.exports = io => {
     on('lobby', () => {
       if (!inPhase('end') || !isHost()) return;
       room.players = room.players.filter(p => p.connected);
-      room.players.forEach(p => Object.assign(p, { alive: true, ready: false, done: false, img: null, draft: null }));
+      room.players.forEach(p => Object.assign(p, { alive: true, ready: false, done: false, img: null, draft: null, diedRound: 0 }));
       phase(room, 'lobby');
     });
   });
