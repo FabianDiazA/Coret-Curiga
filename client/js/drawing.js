@@ -16,12 +16,13 @@ function crop(cv){
   if(x1<0)return cv.toDataURL();
   const c=document.createElement('canvas');c.width=x1-x0+1;c.height=y1-y0+1;c.getContext('2d').drawImage(cv,-x0,-y0);return c.toDataURL();
 }
+const PALET=['#222222','#e63946','#ff9f1c','#ffd60a','#2a9d3f','#1d6fe0','#8e44ad','#8d5524'];
 // papan gambar: change(kosong) dipanggil tiap coretan berubah
 function makePad(){
-  const api={change(){}};
+  const api={change(){},ver:0};
   const cv=el('canvas');cv.width=cv.height=600;const g=cv.getContext('2d');
   let base=null,strokes=[],cur=null,color='#222222',size=8,erase=false;
-  const paint=()=>{g.globalCompositeOperation='source-over';g.clearRect(0,0,600,600);if(base)g.drawImage(base,(600-base.width)/2,(600-base.height)/2);g.lineCap=g.lineJoin='round';
+  const paint=()=>{api.ver++;g.globalCompositeOperation='source-over';g.clearRect(0,0,600,600);if(base)g.drawImage(base,(600-base.width)/2,(600-base.height)/2);g.lineCap=g.lineJoin='round';
     for(const s of strokes){g.globalCompositeOperation=s.erase?'destination-out':'source-over';g.strokeStyle=s.color;g.lineWidth=s.size;g.beginPath();g.moveTo(...s.pts[0]);for(const q of s.pts)g.lineTo(q[0]+.01,q[1]);g.stroke()}};
   const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-8)*600/(r.width-16),(e.clientY-r.top-8)*600/(r.height-16)]};
   cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);cur={color,size,erase,pts:[pos(e)]};strokes.push(cur);api.change(false);paint()};
@@ -29,7 +30,7 @@ function makePad(){
   cv.onpointerup=cv.onpointercancel=()=>cur=null;
   const colors=el('div',null,'tools'),tools=el('div',null,'tools'),sizes=el('div',null,'tools');
   const pick=(row,b)=>{[...row.children].forEach(x=>x.classList.remove('sel'));b.classList.add('sel')};
-  ['#222222','#e63946','#ff9f1c','#ffd60a','#2a9d3f','#1d6fe0','#8e44ad','#8d5524'].forEach((c,k)=>{const b=btn('',()=>{color=c;erase=false;pick(colors,b)},'c');b.style.background=c;b.setAttribute('aria-label','Warna '+c);if(!k)b.classList.add('sel');colors.append(b)});
+  PALET.forEach((c,k)=>{const b=btn('',()=>{color=c;erase=false;pick(colors,b)},'c');b.style.background=c;b.setAttribute('aria-label','Warna '+c);if(!k)b.classList.add('sel');colors.append(b)});
   const rubber=btn('🧽',()=>{erase=true;pick(colors,rubber)},'');colors.append(rubber);
   [['Tipis',4],['Sedang',8],['Tebal',22]].forEach(([t,s])=>{const b=btn(t,()=>{size=s;pick(sizes,b)},'');if(s===8)b.classList.add('sel');sizes.append(b)});
   tools.append(btn('↩ Undo',()=>{strokes.pop();api.change(!strokes.length);paint()},''),btn('🗑 Hapus semua',()=>{strokes=[];api.change(true);paint()},''));
@@ -38,6 +39,9 @@ function makePad(){
   api.stop=()=>cur=null;
   // salinan bersih: bagian dalam garis diisi, area kosong dipotong
   api.image=()=>{const c=document.createElement('canvas');c.width=c.height=600;c.getContext('2d').drawImage(cv,0,0);fill(c);return crop(c)};
+  // potret kecil kanvas apa adanya, buat dikirim ke CCTV
+  api.snap=()=>{const c=document.createElement('canvas');c.width=c.height=300;c.getContext('2d').drawImage(cv,0,0,300,300);return c.toDataURL()};
+  api.color=()=>erase?'hapus':color;
   api.load=src=>{const m=new Image();m.onload=()=>{base=m;paint()};m.src=src};
   paint();return api;
 }
